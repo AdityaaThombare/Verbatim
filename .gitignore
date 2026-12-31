@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.vercel/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.key
+
+# Test & benchmark artifacts
+coverage/
+playwright-report/
+test-results/
+.taste-skill/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
