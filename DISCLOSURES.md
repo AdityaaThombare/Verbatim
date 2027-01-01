@@ -1,16 +1,16 @@
-# Disclosures — BriefReady
+# Disclosures — Verbatim
 
 This file documents external AI APIs, model updates, open-source packages, reused/ported prior team code, test fixture provenance, and AI coding assistants used during development.
 
 ## 1. External AI API & Model Update
 
 - **Provider / SDK:** Google Gemini Developer API via `@google/genai` (Interactions API, `store: false` for zero-retention privacy).
-- **Model Change from Round 1 Plan:** The Round 1 plan named `gemini-2.5-flash`. As of December 1, 2026, `gemini-2.5-flash` is deprecated and automatically routes to **`gemini-3.5-flash-lite`**. BriefReady uses a thin provider adapter (`server/ai/provider.ts`) configured via `GEMINI_MODEL` defaulting to `gemini-3.5-flash-lite`.
-- **Free-Tier Privacy Note:** On the Gemini API Free Tier, prompts/responses may be used to improve Google products. BriefReady advises users on screen to remove personal or confidential details before reviewing.
+- **Model Change from Round 1 Plan:** The Round 1 plan named `gemini-2.5-flash`. As of December 1, 2026, `gemini-2.5-flash` is deprecated and automatically routes to **`gemini-3.5-flash-lite`**. Verbatim uses a thin provider adapter (`server/ai/provider.ts`) configured via `GEMINI_MODEL` defaulting to `gemini-3.5-flash-lite`.
+- **Free-Tier Privacy Note:** On the Gemini API Free Tier, prompts/responses may be used to improve Google products. Verbatim advises users on screen to remove personal or confidential details before reviewing.
 
 ## 2. Reused & Ported Logic from Prior Team Projects
 
-No secrets, environment files, or API keys were copied. The following modules/patterns from prior projects owned by team members were adapted into BriefReady:
+No secrets, environment files, or API keys were copied. The following modules/patterns from prior projects owned by team members were adapted into Verbatim:
 
 - **`SkilloopPramana` (`Pramana` & `SkillLoop/evolution-agent`)**
   - `provider.ts` interface concepts (`ModelProvider`, `ModelResponse`, `ModelOutputError`, `ModelUnavailableError`) → `server/ai/provider.ts`.
