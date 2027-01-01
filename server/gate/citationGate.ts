@@ -5,7 +5,9 @@ import {
   type EitherOrQuestion,
   type ReviewItem,
 } from "../../shared/schema.ts";
-import { REQUIRED_GAP_DEFS, findVagueTermSpans, hasNumericBound } from "../../shared/vagueTerms.ts";
+import { getGapDefsForDomain, type DomainPackId } from "../../shared/domainPacks.ts";
+import { findVagueTermSpans, hasNumericBound, type RequiredGapDef } from "../../shared/vagueTerms.ts";
+import { detectScopeConflicts } from "./conflicts.ts";
 import { makeStableId } from "./ids.ts";
 import { matchQuote, tokenDiceSimilarity } from "./quoteMatcher.ts";
 import {
@@ -39,6 +41,7 @@ export interface CitationGateMetaBase {
   warnings?: string[];
   mode?: "full" | "partial" | "fallback";
   passes_completed?: number;
+  domain?: DomainPackId;
 }
 
 function lockDoneTest(rawText: string, candidate: string | null | undefined): string {
@@ -77,7 +80,7 @@ function uniqueReadings(readings: readonly string[]): string[] {
 
 function hasGapCoverage(
   items: readonly ReviewItem[],
-  gap: (typeof REQUIRED_GAP_DEFS)[number],
+  gap: RequiredGapDef,
 ): boolean {
   // Covered if any surviving Confirmed/Unclear item matches the gap keywords.
   const activeHit = items.some(
@@ -182,7 +185,8 @@ export function runCitationGate(
     }
   }
 
-  for (const gap of REQUIRED_GAP_DEFS) {
+  const gapDefs = getGapDefsForDomain(metaBase.domain);
+  for (const gap of gapDefs) {
     if (hasGapCoverage(gatedItems, gap)) continue;
 
     const gapItemId = makeStableId("item", gap.id);
@@ -208,6 +212,14 @@ export function runCitationGate(
       option_a: gap.optionA,
       option_b: gap.optionB,
     });
+  }
+
+  // Invariant 5b: Deterministic Contradiction Detector (flags conflicting verbatim pairs)
+  const conflicts = detectScopeConflicts(rawText);
+  for (const conflict of conflicts) {
+    gatedItems.push(conflict.item);
+    validItemIds.add(conflict.item.id);
+    questions.push(conflict.question);
   }
 
   // Synthesize Either/Or questions for any Unclear item (e.g., freshly downgraded by vague_term gate).

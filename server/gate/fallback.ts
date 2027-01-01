@@ -6,11 +6,9 @@ import {
   type ReviewItem,
   type Slot,
 } from "../../shared/schema.ts";
-import {
-  REQUIRED_GAP_DEFS,
-  findVagueTermSpans,
-  type VagueTermEntry,
-} from "../../shared/vagueTerms.ts";
+import { getGapDefsForDomain, type DomainPackId } from "../../shared/domainPacks.ts";
+import { findVagueTermSpans, type VagueTermEntry } from "../../shared/vagueTerms.ts";
+import { detectScopeConflicts } from "./conflicts.ts";
 import { makeStableId } from "./ids.ts";
 import { sortQuestions } from "./slotDiff.ts";
 
@@ -51,6 +49,7 @@ export function runDeterministicFallback(
   warnings: string[] = [],
   latencyMs = 0,
   model = "deterministic-fallback",
+  domain: DomainPackId = "general",
 ): AnalysisResponse {
   const items: ReviewItem[] = [];
   const questions: EitherOrQuestion[] = [];
@@ -88,7 +87,12 @@ export function runDeterministicFallback(
     });
   }
 
-  for (const gap of REQUIRED_GAP_DEFS) {
+  for (const conflict of detectScopeConflicts(rawText)) {
+    items.push(conflict.item);
+    questions.push(conflict.question);
+  }
+
+  for (const gap of getGapDefsForDomain(domain)) {
     const gapItemId = makeStableId("item", gap.id);
     items.push({
       id: gapItemId,

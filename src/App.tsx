@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { DomainPackId } from "../shared/domainPacks.ts";
 import type {
   AnalysisResponse,
   DraftStorage,
@@ -74,6 +75,9 @@ function VerbatimWorkspace() {
   const [clientReplyText, setClientReplyText] = useState(
     initialDraft.userEdits.clientReplyText ?? "",
   );
+  const [domainPack, setDomainPack] = useState<DomainPackId>(
+    initialDraft.userEdits.domainPack ?? "general",
+  );
   const [lastScopeDiffs, setLastScopeDiffs] = useState<ScopeDiffEntry[]>([]);
 
   const [requestMode, setRequestMode] = useState<"edit" | "annotated">(
@@ -111,6 +115,7 @@ function VerbatimWorkspace() {
           overrides,
           resolvedQuestionIds,
           clientReplyText,
+          domainPack,
         },
         updatedAt: new Date().toISOString(),
       };
@@ -126,6 +131,7 @@ function VerbatimWorkspace() {
     overrides,
     resolvedQuestionIds,
     clientReplyText,
+    domainPack,
   ]);
 
   const announce = useCallback((message: string): void => {
@@ -142,7 +148,7 @@ function VerbatimWorkspace() {
 
     try {
       const normalized = rawText.replace(/\r\n/g, "\n").trim();
-      const result = await analyzeRequest(normalized);
+      const result = await analyzeRequest(normalized, domainPack);
       setRawText(normalized);
       setAnalysis(result);
       setOverrides({});
@@ -163,7 +169,7 @@ function VerbatimWorkspace() {
     } finally {
       setIsLoading(false);
     }
-  }, [rawText, announce]);
+  }, [rawText, domainPack, announce]);
 
   const handleSelectSample = useCallback(
     (sample: SampleRequest): void => {
@@ -174,6 +180,11 @@ function VerbatimWorkspace() {
       setResolvedQuestionIds([]);
       setClientReplyText("");
       setLastScopeDiffs([]);
+      if (sample.id === "P10") {
+        setDomainPack("branding");
+      } else {
+        setDomainPack("general");
+      }
       setBriefTitle(`${sample.label} — Brief Draft`);
       setBriefNotes("");
       setActiveItemId(null);
@@ -435,6 +446,8 @@ function VerbatimWorkspace() {
           <RequestPane
             rawText={rawText}
             onRawTextChange={setRawText}
+            domainPack={domainPack}
+            onDomainPackChange={setDomainPack}
             items={items}
             meta={analysis?.meta ?? null}
             mode={requestMode}
@@ -469,6 +482,7 @@ function VerbatimWorkspace() {
           <ReviewPane
             activeTab={activeTab}
             onTabChange={setActiveTab}
+            domainPack={domainPack}
             items={items}
             questions={questions}
             resolvedQuestionIds={resolvedQuestionIds}

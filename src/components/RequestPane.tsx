@@ -4,10 +4,14 @@ import {
   ArrowRight,
   CheckCircle2,
   Edit3,
+  Eraser,
   Loader2,
   ShieldAlert,
+  Undo2,
 } from "lucide-react";
+import { DOMAIN_PACKS, type DomainPackId } from "../../shared/domainPacks.ts";
 import type { AnalysisMeta, ReviewItem } from "../../shared/schema.ts";
+import { cleanPastedThread } from "../lib/cleanThread.ts";
 import { buildTextSegments, nextLinkedItemId } from "../lib/spans.ts";
 
 const MAX_REQUEST_CHARS = 4000;
@@ -15,6 +19,8 @@ const MAX_REQUEST_CHARS = 4000;
 interface RequestPaneProps {
   rawText: string;
   onRawTextChange: (value: string) => void;
+  domainPack: DomainPackId;
+  onDomainPackChange: (value: DomainPackId) => void;
   items: readonly ReviewItem[];
   meta: AnalysisMeta | null;
   mode: "edit" | "annotated";
@@ -55,6 +61,8 @@ function getRunStatusInfo(meta: AnalysisMeta): {
 export function RequestPane({
   rawText,
   onRawTextChange,
+  domainPack,
+  onDomainPackChange,
   items,
   meta,
   mode,
@@ -67,7 +75,31 @@ export function RequestPane({
 }: RequestPaneProps) {
   const [pulseId, setPulseId] = useState<string | null>(null);
   const [confirmEditOpen, setConfirmEditOpen] = useState(false);
+  const [cleanUndoText, setCleanUndoText] = useState<string | null>(null);
+  const [cleanNotice, setCleanNotice] = useState<string | null>(null);
   const markRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+
+  const handleCleanThread = (): void => {
+    const result = cleanPastedThread(rawText);
+    if (result.removedCount === 0) {
+      setCleanNotice("No chat timestamps or email headers found.");
+      setCleanUndoText(null);
+      return;
+    }
+    setCleanUndoText(rawText);
+    onRawTextChange(result.cleaned);
+    setCleanNotice(
+      `Stripped ${result.removedCount} ${result.removedCount === 1 ? "line/prefix" : "lines/prefixes"}.`,
+    );
+  };
+
+  const handleUndoClean = (): void => {
+    if (cleanUndoText !== null) {
+      onRawTextChange(cleanUndoText);
+    }
+    setCleanUndoText(null);
+    setCleanNotice(null);
+  };
 
   const segments = useMemo(
     () => (mode === "annotated" ? buildTextSegments(rawText, items) : []),
@@ -197,6 +229,55 @@ export function RequestPane({
               disabled={isLoading}
               className="min-h-[240px] flex-1 resize-none rounded-lg border border-[#E4E2DC] bg-[#FAF9F6] p-4 text-[15px] leading-relaxed text-[#18181B] placeholder:text-[#71717A] focus:border-[#18181B] focus:bg-white focus:outline-none disabled:opacity-60"
             />
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="domain-pack-select" className="text-xs text-[#52525B]">
+                  Scope checklist:
+                </label>
+                <select
+                  id="domain-pack-select"
+                  value={domainPack}
+                  disabled={isLoading}
+                  onChange={(e) => onDomainPackChange(e.target.value as DomainPackId)}
+                  className="rounded-md border border-[#E4E2DC] bg-white px-2 py-1 text-xs font-medium text-[#18181B] focus:border-[#18181B] focus:outline-none disabled:opacity-60"
+                >
+                  {DOMAIN_PACKS.map((pack) => (
+                    <option key={pack.id} value={pack.id}>
+                      {pack.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {cleanNotice && (
+                  <span role="status" className="text-[11px] text-[#52525B]">
+                    {cleanNotice}
+                  </span>
+                )}
+                {cleanUndoText !== null && (
+                  <button
+                    type="button"
+                    onClick={handleUndoClean}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#E4E2DC] bg-white px-2 py-1 text-[11px] font-medium text-[#18181B] hover:bg-[#F4F3EF]"
+                  >
+                    <Undo2 className="h-3 w-3" aria-hidden="true" />
+                    <span>Undo</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleCleanThread}
+                  disabled={isLoading || trimmedLength === 0}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#E4E2DC] bg-white px-2.5 py-1 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F4F3EF] disabled:cursor-not-allowed disabled:opacity-45"
+                  title="Strip WhatsApp timestamps, email headers, and signatures"
+                >
+                  <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Clean chat/email</span>
+                </button>
+              </div>
+            </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <div className="space-y-0.5">

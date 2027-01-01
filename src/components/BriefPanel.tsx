@@ -34,6 +34,7 @@ export function BriefPanel({
 
   const confirmedItems = items.filter((item) => item.status === "Confirmed");
   const openItems = items.filter((item) => item.status !== "Confirmed");
+  const resolvedDiffItems = confirmedItems.filter((item) => Boolean(item.reply_quote));
 
   const copyText = async (content: string, key: "md" | "txt"): Promise<void> => {
     try {
@@ -343,6 +344,38 @@ export function BriefPanel({
             </table>
           )}
         </section>
+
+        {resolvedDiffItems.length > 0 && (
+          <section className="mb-5 break-inside-avoid">
+            <h2 className="text-sm font-semibold text-[#18181B] border-b border-[#D4D2CC] pb-1 mb-2">
+              Before vs After Scope Diff ({resolvedDiffItems.length} clarified)
+            </h2>
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#18181B] text-left">
+                  <th className="py-1.5 pr-3 font-semibold">Category</th>
+                  <th className="py-1.5 pr-3 font-semibold">Before (Original)</th>
+                  <th className="py-1.5 pr-3 font-semibold">After (Client Reply)</th>
+                  <th className="py-1.5 font-semibold">Agreed Choice</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resolvedDiffItems.map((item) => (
+                  <tr key={item.id} className="border-b border-[#E4E2DC] align-top">
+                    <td className="py-1.5 pr-3 font-medium">{SLOT_LABELS[item.slot]}</td>
+                    <td className="py-1.5 pr-3 font-excerpt text-[11px]">
+                      {item.source_quote ? `"${item.source_quote}"` : "Missing / Unstated"}
+                    </td>
+                    <td className="py-1.5 pr-3 font-excerpt text-[11px]">
+                      &ldquo;{item.reply_quote}&rdquo;
+                    </td>
+                    <td className="py-1.5">{item.resolution_note ?? "Confirmed via reply"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
 
         <section className="mb-5">
           <h2 className="text-sm font-semibold text-[#18181B] border-b border-[#D4D2CC] pb-1 mb-2">

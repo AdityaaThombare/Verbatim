@@ -99,6 +99,9 @@ export const AnalyzeRequestSchema = z
           .min(1, "Please paste a project request before reviewing.")
           .max(4000, "Request is too long (maximum 4,000 characters)."),
       ),
+    domain: z
+      .enum(["general", "branding", "mobile", "copywriting", "video"])
+      .optional(),
   })
   .strict();
 export type AnalyzeRequest = z.infer<typeof AnalyzeRequestSchema>;
@@ -232,6 +235,9 @@ export const DraftStorageSchema = z.object({
     overrides: z.record(z.string(), ReviewItemOverrideSchema).default({}),
     resolvedQuestionIds: z.array(z.string()).default([]),
     clientReplyText: z.string().default(""),
+    domainPack: z
+      .enum(["general", "branding", "mobile", "copywriting", "video"])
+      .optional(),
   }),
   updatedAt: z.string(),
 });

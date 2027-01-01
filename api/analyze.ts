@@ -127,6 +127,7 @@ export default async function handler(
   }
 
   const text = validated.data.text;
+  const domain = validated.data.domain ?? "general";
   const inputHash = hashTextNode(text);
   const startedAt = Date.now();
   const configuredModel = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
@@ -138,6 +139,7 @@ export default async function handler(
       ["GEMINI_API_KEY is not configured — showing offline deterministic review."],
       Date.now() - startedAt,
       "deterministic-fallback",
+      domain,
     );
     res.status(200).json(attachHashAndValidate(fallback, inputHash));
     return;
@@ -169,6 +171,7 @@ export default async function handler(
         ],
         latencyMs,
         extracted.model,
+        domain,
       );
       res.status(200).json(attachHashAndValidate(fallback, inputHash));
       return;
@@ -182,6 +185,7 @@ export default async function handler(
       input_hash: inputHash,
       warnings: extracted.warnings,
       passes_completed: extracted.passes.length,
+      domain,
     });
 
     res.status(200).json(AnalysisResponseSchema.parse(response));
@@ -191,6 +195,7 @@ export default async function handler(
       ["AI passes unavailable or rate-limited — showing offline deterministic review."],
       Date.now() - startedAt,
       configuredModel,
+      domain,
     );
     res.status(200).json(attachHashAndValidate(fallback, inputHash));
   }

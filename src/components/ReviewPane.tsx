@@ -7,6 +7,7 @@ import {
   Plus,
   X,
 } from "lucide-react";
+import { getGapDefsForDomain, type DomainPackId } from "../../shared/domainPacks.ts";
 import {
   SLOT_LABELS,
   TBC_LABEL,
@@ -37,6 +38,7 @@ const SLOT_OPTIONS: readonly Slot[] = [
 interface ReviewPaneProps {
   activeTab: ReviewTab;
   onTabChange: (tab: ReviewTab) => void;
+  domainPack: DomainPackId;
   items: readonly ReviewItem[];
   questions: readonly EitherOrQuestion[];
   resolvedQuestionIds: readonly string[];
@@ -60,6 +62,7 @@ interface ReviewPaneProps {
 export function ReviewPane({
   activeTab,
   onTabChange,
+  domainPack,
   items,
   questions,
   resolvedQuestionIds,
@@ -257,6 +260,84 @@ export function ReviewPane({
           );
         })}
       </div>
+
+      {items.length > 0 && (() => {
+        const gapDefs = getGapDefsForDomain(domainPack);
+        const unclearCount = items.filter((i) => i.status === "Unclear").length;
+        const confirmedItems = items.filter((i) => i.status === "Confirmed");
+        const checks = [
+          ...gapDefs.map((gap) => {
+            const hasConfirmed = confirmedItems.some(
+              (item) => item.slot === gap.slot || gap.satisfiedBy.test(item.summary),
+            );
+            const hasUnclear = items.some(
+              (item) =>
+                item.status === "Unclear" &&
+                (item.slot === gap.slot || gap.satisfiedBy.test(item.summary)),
+            );
+            const state: "ok" | "unclear" | "missing" = hasConfirmed
+              ? "ok"
+              : hasUnclear
+                ? "unclear"
+                : "missing";
+            return { id: gap.id, label: gap.label, state };
+          }),
+          {
+            id: "check_vague",
+            label: "No vague terms",
+            state: (unclearCount === 0 ? "ok" : "unclear") as "ok" | "unclear" | "missing",
+          },
+        ];
+        const settledCount = checks.filter((c) => c.state === "ok").length;
+        const openCount = checks.length - settledCount;
+        const pct = Math.round((settledCount / checks.length) * 100);
+
+        return (
+          <div
+            aria-label="Scope readiness checks"
+            className="shrink-0 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:px-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="font-medium text-[#18181B]">
+                {settledCount} of {checks.length} scoping checks settled
+              </span>
+              <span className="text-[#52525B]">
+                {openCount === 0 ? "Ready to quote" : `${openCount} open before quoting`}
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E4E2DC]">
+              <div
+                className="h-full rounded-full bg-[#059669] transition-all duration-200"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {checks.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    onTabChange("review");
+                    setFilter(c.state === "ok" ? "Confirmed" : c.state === "unclear" ? "Unclear" : "Missing");
+                  }}
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+                    c.state === "ok"
+                      ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                      : c.state === "unclear"
+                        ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                        : "border-[#FECDD3] bg-[#FFF1F2] text-[#9F1239]"
+                  }`}
+                >
+                  <span aria-hidden="true">
+                    {c.state === "ok" ? "✓" : c.state === "unclear" ? "!" : "○"}
+                  </span>
+                  <span>{c.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
         {activeTab === "review" && (
@@ -565,7 +646,9 @@ export function ReviewPane({
                                             ? "Auto-downgraded: quote not found verbatim in request"
                                             : item.downgrade_reason === "lens_divergence"
                                               ? "Two-Readings Check: passes interpreted this differently"
-                                              : `Verification gate: ${item.downgrade_reason}`}
+                                              : item.downgrade_reason === "scope_conflict"
+                                                ? "Scope conflict detected between two phrases in the request"
+                                                : `Verification gate: ${item.downgrade_reason}`}
                                       </p>
                                     )}
 
