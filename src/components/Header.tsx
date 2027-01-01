@@ -23,7 +23,7 @@ export function Header({
               <FileCheck2 className="h-4 w-4" aria-hidden="true" />
             </span>
             <span className="text-[15px] font-semibold tracking-tight text-[#18181B]">
-              BriefReady
+              Verbatim
             </span>
           </div>
           <span className="hidden h-4 w-px bg-[#E4E2DC] md:inline-block" aria-hidden="true" />

@@ -26,4 +26,9 @@ export const SAMPLE_REQUESTS: readonly SampleRequest[] = [
     label: "Logo & labels",
     text: "Need branding for a new fragrance business featuring a woman in a yoga pose holding a bottle. Looking for simple, clean, soft spa colors. Deliverables: Website, jpegs for labels, etc. and all that. I'll share the reference link after we connect.",
   },
+  {
+    id: "E6",
+    label: "Hinglish chat",
+    text: "Bhai ek normal website banani hai, thoda modern aur simple bana do. Jaldi chahiye, baaki pages aur bhi jo lage baad mein dekhenge. Thoda adjust kar lena.",
+  },
 ];

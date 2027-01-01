@@ -1,6 +1,6 @@
 import { DraftStorageSchema, type DraftStorage } from "../../shared/schema.ts";
 
-export const DRAFT_STORAGE_KEY = "briefready_draft_v1";
+export const DRAFT_STORAGE_KEY = "verbatim_draft_v1";
 
 function safeStorage(): Storage | null {
   try {
@@ -22,6 +22,7 @@ export function createEmptyDraft(rawText = ""): DraftStorage {
       customItems: [],
       overrides: {},
       resolvedQuestionIds: [],
+      clientReplyText: "",
     },
     updatedAt: new Date().toISOString(),
   };

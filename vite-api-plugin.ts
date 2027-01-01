@@ -7,7 +7,7 @@ import analyzeHandler from "./api/analyze.ts";
  */
 export function apiDevMiddleware(): Plugin {
   return {
-    name: "briefready-api-dev-middleware",
+    name: "verbatim-api-dev-middleware",
     configureServer(server) {
       server.middlewares.use("/api/analyze", async (req, res) => {
         const chunks: Buffer[] = [];

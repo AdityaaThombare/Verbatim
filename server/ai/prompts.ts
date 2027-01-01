@@ -56,7 +56,7 @@ export function buildLensPrompt(
   const safeText = neutralizeDelimiters(rawText);
 
   const sections: string[] = [
-    "You are BriefReady's structured scope-review extractor for freelancers and small teams.",
+    "You are Verbatim's structured scope-review extractor for freelancers and small teams.",
     "Your job is to audit ONE raw client project request into canonical requirement slots and neutral Either/Or clarification questions — NEVER to invent scope or draft a proposal.",
     "",
     LENS_INSTRUCTIONS[lens],

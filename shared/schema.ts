@@ -45,6 +45,10 @@ export const ReviewItemSchema = z
     provenance: z.enum(["3pass", "2pass", "1pass", "deterministic", "user"]).optional(),
     downgrade_reason: z.string().optional(),
     pass_sources: z.array(LensSchema).optional(),
+    // Two-Turn Client Reply Resolution fields (optional & backward-compatible)
+    reply_quote: z.string().nullable().optional(),
+    reply_span: SpanSchema.nullable().optional(),
+    resolution_note: z.string().optional(),
   })
   .strict();
 export type ReviewItem = z.infer<typeof ReviewItemSchema>;
@@ -209,6 +213,9 @@ export const ReviewItemOverrideSchema = z
     status: StatusSchema.optional(),
     done_test: z.string().min(1).optional(),
     readings: z.array(z.string()).optional(),
+    reply_quote: z.string().nullable().optional(),
+    reply_span: SpanSchema.nullable().optional(),
+    resolution_note: z.string().optional(),
   })
   .strict();
 export type ReviewItemOverride = z.infer<typeof ReviewItemOverrideSchema>;
@@ -224,6 +231,7 @@ export const DraftStorageSchema = z.object({
     customItems: z.array(ReviewItemSchema).default([]),
     overrides: z.record(z.string(), ReviewItemOverrideSchema).default({}),
     resolvedQuestionIds: z.array(z.string()).default([]),
+    clientReplyText: z.string().default(""),
   }),
   updatedAt: z.string(),
 });

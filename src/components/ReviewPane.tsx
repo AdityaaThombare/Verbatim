@@ -16,6 +16,7 @@ import {
   type Slot,
   type Status,
 } from "../../shared/schema.ts";
+import type { ReplyResolutionResult, ScopeDiffEntry } from "../../server/gate/replyResolver.ts";
 import { BriefPanel } from "./BriefPanel.tsx";
 import { QuestionsPanel } from "./QuestionsPanel.tsx";
 import { StatusBadge } from "./StatusBadge.tsx";
@@ -39,6 +40,8 @@ interface ReviewPaneProps {
   items: readonly ReviewItem[];
   questions: readonly EitherOrQuestion[];
   resolvedQuestionIds: readonly string[];
+  clientReplyText: string;
+  lastScopeDiffs: readonly ScopeDiffEntry[];
   briefTitle: string;
   briefNotes: string;
   activeItemId: string | null;
@@ -48,6 +51,8 @@ interface ReviewPaneProps {
   onUpdateItem: (itemId: string, override: ReviewItemOverride) => void;
   onAddItem: (item: { slot: Slot; summary: string; status: Status; done_test: string }) => void;
   onToggleQuestionResolved: (questionId: string) => void;
+  onClientReplyTextChange: (value: string) => void;
+  onApplyReplyResolution: (result: ReplyResolutionResult) => void;
   onBriefTitleChange: (value: string) => void;
   onBriefNotesChange: (value: string) => void;
 }
@@ -58,6 +63,8 @@ export function ReviewPane({
   items,
   questions,
   resolvedQuestionIds,
+  clientReplyText,
+  lastScopeDiffs,
   briefTitle,
   briefNotes,
   activeItemId,
@@ -67,6 +74,8 @@ export function ReviewPane({
   onUpdateItem,
   onAddItem,
   onToggleQuestionResolved,
+  onClientReplyTextChange,
+  onApplyReplyResolution,
   onBriefTitleChange,
   onBriefNotesChange,
 }: ReviewPaneProps) {
@@ -560,6 +569,12 @@ export function ReviewPane({
                                       </p>
                                     )}
 
+                                    {item.reply_quote && (
+                                      <p className="font-excerpt rounded border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-1.5 text-[11px] leading-relaxed text-[#065F46]">
+                                        Client reply: &ldquo;{item.reply_quote}&rdquo;
+                                      </p>
+                                    )}
+
                                     {item.readings.length > 0 && (
                                       <div className="space-y-1.5 pt-0.5">
                                         <p className="text-[11px] font-medium text-[#52525B]">
@@ -615,9 +630,14 @@ export function ReviewPane({
         {activeTab === "questions" && (
           <div role="tabpanel" id="panel-questions" aria-labelledby="tab-questions">
             <QuestionsPanel
+              briefTitle={briefTitle}
               questions={questions}
               items={items}
               resolvedQuestionIds={resolvedQuestionIds}
+              clientReplyText={clientReplyText}
+              lastScopeDiffs={lastScopeDiffs}
+              onClientReplyTextChange={onClientReplyTextChange}
+              onApplyReplyResolution={onApplyReplyResolution}
               onToggleResolved={onToggleQuestionResolved}
               onJumpToItem={(itemId) => {
                 onTabChange("review");

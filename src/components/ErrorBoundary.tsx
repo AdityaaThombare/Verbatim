@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   public override componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error("BriefReady ErrorBoundary caught:", error, info.componentStack);
+    console.error("Verbatim ErrorBoundary caught:", error, info.componentStack);
   }
 
   private handleReset = (): void => {

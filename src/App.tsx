@@ -15,12 +15,15 @@ import type {
   Slot,
   Status,
 } from "../shared/schema.ts";
+import type { ReplyResolutionResult, ScopeDiffEntry } from "../server/gate/replyResolver.ts";
+import { ClientChoiceCard } from "./components/ClientChoiceCard.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { Header } from "./components/Header.tsx";
 import { RequestPane } from "./components/RequestPane.tsx";
 import { ReviewPane, type ReviewTab } from "./components/ReviewPane.tsx";
 import { analyzeRequest } from "./lib/api.ts";
 import type { SampleRequest } from "./lib/samples.ts";
+import { decodeShareHash } from "./lib/shareLink.ts";
 import { clearDraft, createEmptyDraft, loadDraft, saveDraft } from "./lib/storage.ts";
 
 const MIN_SPLIT_PCT = 30;
@@ -46,12 +49,15 @@ function mergeItems(
       ...(override.status !== undefined ? { status: override.status } : {}),
       ...(override.done_test !== undefined ? { done_test: override.done_test } : {}),
       ...(override.readings !== undefined ? { readings: override.readings } : {}),
+      ...(override.reply_quote !== undefined ? { reply_quote: override.reply_quote } : {}),
+      ...(override.reply_span !== undefined ? { reply_span: override.reply_span } : {}),
+      ...(override.resolution_note !== undefined ? { resolution_note: override.resolution_note } : {}),
     };
   });
   return [...mergedBase, ...customItems];
 }
 
-function BriefReadyWorkspace() {
+function VerbatimWorkspace() {
   const initialDraft = useMemo<DraftStorage>(() => loadDraft() ?? createEmptyDraft(), []);
 
   const [rawText, setRawText] = useState(initialDraft.rawText);
@@ -65,6 +71,10 @@ function BriefReadyWorkspace() {
   const [resolvedQuestionIds, setResolvedQuestionIds] = useState<string[]>(
     initialDraft.userEdits.resolvedQuestionIds,
   );
+  const [clientReplyText, setClientReplyText] = useState(
+    initialDraft.userEdits.clientReplyText ?? "",
+  );
+  const [lastScopeDiffs, setLastScopeDiffs] = useState<ScopeDiffEntry[]>([]);
 
   const [requestMode, setRequestMode] = useState<"edit" | "annotated">(
     initialDraft.analysis ? "annotated" : "edit",
@@ -100,13 +110,23 @@ function BriefReadyWorkspace() {
           customItems,
           overrides,
           resolvedQuestionIds,
+          clientReplyText,
         },
         updatedAt: new Date().toISOString(),
       };
       saveDraft(draft);
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [rawText, analysis, briefTitle, briefNotes, customItems, overrides, resolvedQuestionIds]);
+  }, [
+    rawText,
+    analysis,
+    briefTitle,
+    briefNotes,
+    customItems,
+    overrides,
+    resolvedQuestionIds,
+    clientReplyText,
+  ]);
 
   const announce = useCallback((message: string): void => {
     setLiveMessage(message);
@@ -152,6 +172,8 @@ function BriefReadyWorkspace() {
       setOverrides({});
       setCustomItems([]);
       setResolvedQuestionIds([]);
+      setClientReplyText("");
+      setLastScopeDiffs([]);
       setBriefTitle(`${sample.label} — Brief Draft`);
       setBriefNotes("");
       setActiveItemId(null);
@@ -172,6 +194,8 @@ function BriefReadyWorkspace() {
     setCustomItems([]);
     setOverrides({});
     setResolvedQuestionIds([]);
+    setClientReplyText("");
+    setLastScopeDiffs([]);
     setActiveItemId(null);
     setScrollRequestKey(0);
     setRequestMode("edit");
@@ -184,6 +208,8 @@ function BriefReadyWorkspace() {
     setAnalysis(null);
     setOverrides({});
     setResolvedQuestionIds([]);
+    setClientReplyText("");
+    setLastScopeDiffs([]);
     setActiveItemId(null);
     setRequestMode("edit");
     setMobilePane("request");
@@ -268,6 +294,30 @@ function BriefReadyWorkspace() {
         : [...prev, questionId],
     );
   }, []);
+
+  const handleApplyReplyResolution = useCallback(
+    (result: ReplyResolutionResult): void => {
+      setLastScopeDiffs(result.diffs);
+      if (result.diffs.length === 0) {
+        announce("No matching answers found in client reply.");
+        return;
+      }
+      setOverrides((prev) => {
+        const next = { ...prev };
+        for (const [itemId, ov] of Object.entries(result.overrides)) {
+          next[itemId] = { ...next[itemId], ...ov };
+        }
+        return next;
+      });
+      setResolvedQuestionIds((prev) =>
+        Array.from(new Set([...prev, ...result.resolvedQuestionIds])),
+      );
+      announce(
+        `Resolved ${result.diffs.length} decisions from client reply. Brief & Checklist updated.`,
+      );
+    },
+    [announce],
+  );
 
   // Resizable split divider pointer handlers
   const handlePointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>): void => {
@@ -422,6 +472,8 @@ function BriefReadyWorkspace() {
             items={items}
             questions={questions}
             resolvedQuestionIds={resolvedQuestionIds}
+            clientReplyText={clientReplyText}
+            lastScopeDiffs={lastScopeDiffs}
             briefTitle={briefTitle}
             briefNotes={briefNotes}
             activeItemId={activeItemId}
@@ -431,6 +483,8 @@ function BriefReadyWorkspace() {
             onUpdateItem={handleUpdateItem}
             onAddItem={handleAddItem}
             onToggleQuestionResolved={handleToggleQuestionResolved}
+            onClientReplyTextChange={setClientReplyText}
+            onApplyReplyResolution={handleApplyReplyResolution}
             onBriefTitleChange={setBriefTitle}
             onBriefNotesChange={setBriefNotes}
           />
@@ -441,9 +495,31 @@ function BriefReadyWorkspace() {
 }
 
 export function App() {
+  const [hash, setHash] = useState(() =>
+    typeof window !== "undefined" ? window.location.hash : "",
+  );
+
+  useEffect(() => {
+    const onHashChange = (): void => setHash(window.location.hash);
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  const isShareMode = hash.startsWith("#q=");
+  const sharePayload = useMemo(() => (isShareMode ? decodeShareHash(hash) : null), [isShareMode, hash]);
+
+  const handleExitShare = useCallback((): void => {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setHash("");
+  }, []);
+
   return (
     <ErrorBoundary>
-      <BriefReadyWorkspace />
+      {isShareMode ? (
+        <ClientChoiceCard payload={sharePayload} onExitToWorkspace={handleExitShare} />
+      ) : (
+        <VerbatimWorkspace />
+      )}
     </ErrorBoundary>
   );
 }

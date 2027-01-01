@@ -277,3 +277,41 @@
     scroll-behavior: auto !important;
   }
 }
+
+@page {
+  margin: 14mm;
+}
+
+@media print {
+  html,
+  body,
+  #root,
+  .workspace-split,
+  .workspace-pane,
+  [role="tabpanel"] {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #18181b !important;
+  }
+
+  .skip-link,
+  body > #root > div > header,
+  .workspace-mobile-tabs,
+  .workspace-handle-slot,
+  .workspace-pane:first-of-type,
+  [role="tablist"],
+  .print\:hidden {
+    display: none !important;
+  }
+
+  .print-sheet {
+    display: block !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #18181b !important;
+  }
+}

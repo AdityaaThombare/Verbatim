@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy, Download, Lock } from "lucide-react";
+import { Check, Copy, Download, Lock, Printer } from "lucide-react";
 import {
   SLOT_LABELS,
   TBC_LABEL,
@@ -61,19 +61,26 @@ export function BriefPanel({
   };
 
   const handleDownloadCsv = (): void => {
-    downloadText("briefready-checklist.csv", formatChecklistCsv(items), "text/csv;charset=utf-8");
+    downloadText("verbatim-checklist.csv", formatChecklistCsv(items), "text/csv;charset=utf-8");
   };
 
   const handleDownloadMarkdown = (): void => {
     downloadText(
-      "briefready-brief.md",
+      "verbatim-brief.md",
       formatBriefMarkdown(title, notes, items, questions),
       "text/markdown;charset=utf-8",
     );
   };
 
+  const handlePrintSheet = (): void => {
+    window.print();
+  };
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+
   return (
     <div className="space-y-5">
+      <div className="print:hidden space-y-5">
       <div className="flex flex-wrap items-center gap-2 border-b border-[#E4E2DC] pb-3">
         <button
           type="button"
@@ -128,6 +135,15 @@ export function BriefPanel({
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Download .md</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handlePrintSheet}
+          className="inline-flex items-center gap-1.5 rounded-md border border-[#E4E2DC] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F4F3EF]"
+        >
+          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Print Sign-Off</span>
         </button>
       </div>
 
@@ -201,11 +217,18 @@ export function BriefPanel({
                     <span className="text-xs font-medium text-[#52525B]">
                       {SLOT_LABELS[item.slot]}
                     </span>
-                    {item.source_quote && (
-                      <span className="font-excerpt rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] text-[#065F46]">
-                        "{item.source_quote}"
-                      </span>
-                    )}
+                    <div className="flex flex-wrap gap-1.5">
+                      {item.source_quote && (
+                        <span className="font-excerpt rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] text-[#065F46]">
+                          "{item.source_quote}"
+                        </span>
+                      )}
+                      {item.reply_quote && (
+                        <span className="font-excerpt rounded border border-[#A7F3D0] bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] text-[#065F46]">
+                          Reply: "{item.reply_quote}"
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <p className="text-sm text-[#18181B]">{item.summary}</p>
                   <p className="inline-flex items-center gap-1.5 text-xs text-[#52525B]">
@@ -265,6 +288,131 @@ export function BriefPanel({
           </ul>
         )}
       </section>
+      </div>
+
+      {/* Dedicated printable Scope-Boundary Sign-Off Sheet (@media print) */}
+      <article
+        aria-label="Printable scope boundary sign-off sheet"
+        className="print-sheet hidden print:block"
+      >
+        <header className="border-b-2 border-[#18181B] pb-3 mb-5">
+          <p className="text-[11px] font-semibold tracking-wide text-[#52525B]">
+            Verbatim — Scope Boundary Sign-Off Sheet
+          </p>
+          <h1 className="mt-1 text-xl font-semibold text-[#18181B]">
+            {title.trim() || "Project Brief Draft"}
+          </h1>
+          <p className="mt-1 text-xs text-[#52525B]">Generated: {todayIso}</p>
+        </header>
+
+        <section className="mb-5">
+          <h2 className="text-sm font-semibold text-[#18181B] border-b border-[#D4D2CC] pb-1 mb-2">
+            1. Confirmed Deliverables &amp; Acceptance Criteria ({confirmedItems.length})
+          </h2>
+          {confirmedItems.length === 0 ? (
+            <p className="text-xs text-[#52525B] italic">
+              None confirmed yet — no deliverables are approved for work until verified in writing.
+            </p>
+          ) : (
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#18181B] text-left">
+                  <th className="py-1.5 pr-3 font-semibold">Category</th>
+                  <th className="py-1.5 pr-3 font-semibold">Confirmed Requirement</th>
+                  <th className="py-1.5 pr-3 font-semibold">Verbatim Quote</th>
+                  <th className="py-1.5 font-semibold">Done Test</th>
+                </tr>
+              </thead>
+              <tbody>
+                {confirmedItems.map((item) => {
+                  const doneText =
+                    item.done_test.trim().length > 0 ? item.done_test.trim() : TBC_LABEL;
+                  return (
+                    <tr key={item.id} className="border-b border-[#E4E2DC] align-top">
+                      <td className="py-1.5 pr-3 font-medium">{SLOT_LABELS[item.slot]}</td>
+                      <td className="py-1.5 pr-3">{item.summary}</td>
+                      <td className="py-1.5 pr-3 font-excerpt text-[11px]">
+                        {item.source_quote ? `"${item.source_quote}"` : "—"}
+                        {item.reply_quote ? ` / Reply: "${item.reply_quote}"` : ""}
+                      </td>
+                      <td className="py-1.5">{doneText}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <section className="mb-5">
+          <h2 className="text-sm font-semibold text-[#18181B] border-b border-[#D4D2CC] pb-1 mb-2">
+            2. Not Included Until Confirmed ({openItems.length})
+          </h2>
+          {openItems.length === 0 ? (
+            <p className="text-xs text-[#52525B]">No open or excluded items remain.</p>
+          ) : (
+            <ul className="space-y-1.5 text-xs">
+              {openItems.map((item) => (
+                <li key={item.id} className="border-b border-[#EAE8E3] pb-1">
+                  <span className="font-semibold">
+                    [{item.status} · {SLOT_LABELS[item.slot]}]
+                  </span>{" "}
+                  {item.summary}{" "}
+                  <span className="font-semibold">— {TBC_LABEL}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {questions.length > 0 && (
+          <section className="mb-5">
+            <h2 className="text-sm font-semibold text-[#18181B] border-b border-[#D4D2CC] pb-1 mb-2">
+              3. Open Either/Or Decisions ({questions.length})
+            </h2>
+            <ol className="space-y-2 text-xs list-decimal pl-4">
+              {questions.map((q) => (
+                <li key={q.id} className="break-inside-avoid">
+                  <p className="font-semibold">
+                    [{q.priority}] {q.prompt}
+                  </p>
+                  <p className="mt-0.5 text-[#3F3F46]">
+                    Option A: {q.option_a}
+                    <br />
+                    Option B: {q.option_b}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
+        {notes.trim().length > 0 && (
+          <section className="mb-5">
+            <h2 className="text-sm font-semibold text-[#18181B] border-b border-[#D4D2CC] pb-1 mb-2">
+              Working Notes
+            </h2>
+            <p className="whitespace-pre-wrap text-xs text-[#18181B]">{notes.trim()}</p>
+          </section>
+        )}
+
+        <section className="mt-8 grid grid-cols-2 gap-8 border-t border-[#18181B] pt-4 text-xs break-inside-avoid">
+          <div>
+            <p className="font-semibold">Client Sign-Off</p>
+            <div className="mt-8 border-b border-[#52525B]" />
+            <p className="mt-1 text-[11px] text-[#52525B]">Name, Signature &amp; Date</p>
+          </div>
+          <div>
+            <p className="font-semibold">Builder Sign-Off</p>
+            <div className="mt-8 border-b border-[#52525B]" />
+            <p className="mt-1 text-[11px] text-[#52525B]">Name, Signature &amp; Date</p>
+          </div>
+        </section>
+
+        <footer className="mt-6 border-t border-[#D4D2CC] pt-2 text-[10px] text-[#52525B]">
+          Draft generated by Verbatim from verbatim client text. Every unresolved decision remains excluded until confirmed in writing.
+        </footer>
+      </article>
     </div>
   );
 }
