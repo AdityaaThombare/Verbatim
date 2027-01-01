@@ -1,5 +1,5 @@
 {
-  "name": "briefready",
+  "name": "verbatim",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "benchmark": "tsx scripts/benchmark.ts"
   },
   "dependencies": {
-    "@google/genai": "^1.0.0",
+    "@google/genai": "^3.12.0",
     "lucide-react": "^0.487.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

@@ -89,7 +89,6 @@ export const PRIORITY_ORDER: Record<Priority, number> = {
 const SUMMARY_CLUSTER_THRESHOLD = 0.45;
 const QUESTION_LINK_THRESHOLD = 0.3;
 const QUESTION_DEDUP_THRESHOLD = 0.45;
-const READING_DIVERGENCE_DICE_MAX = 0.55;
 
 function provenanceForLensCount(count: number): FusedItem["provenance"] {
   if (count >= 3) return "3pass";
@@ -100,24 +99,6 @@ function provenanceForLensCount(count: number): FusedItem["provenance"] {
 
 function similarity(a: string, b: string): number {
   return Math.max(tokenDiceSimilarity(a, b), tokenJaccardSimilarity(a, b));
-}
-
-function hasMaterialReadingDivergence(notes: Array<{ lens: Lens; note: string }>): boolean {
-  for (let i = 0; i < notes.length; i += 1) {
-    const a = notes[i];
-    if (!a) continue;
-    for (let j = i + 1; j < notes.length; j += 1) {
-      const b = notes[j];
-      if (!b || a.lens === b.lens) continue;
-      const normA = a.note.trim().toLowerCase();
-      const normB = b.note.trim().toLowerCase();
-      if (!normA || !normB || normA === normB) continue;
-      if (tokenDiceSimilarity(normA, normB) < READING_DIVERGENCE_DICE_MAX) {
-        return true;
-      }
-    }
-  }
-  return false;
 }
 
 function clusterMatchesRecord(cluster: Cluster, candidate: PassItemRecord): boolean {
@@ -164,7 +145,6 @@ function buildFusedItem(cluster: Cluster): FusedItem {
 
   const lensSet = new Set<Lens>();
   const statusSet = new Set<Status>();
-  const readingNotes: Array<{ lens: Lens; note: string }> = [];
   const readings: string[] = [];
   const seenReading = new Set<string>();
 
@@ -173,7 +153,6 @@ function buildFusedItem(cluster: Cluster): FusedItem {
     statusSet.add(rec.item.status);
     const note = rec.item.reading_note?.trim();
     if (note) {
-      readingNotes.push({ lens: rec.lens, note });
       const formatted = `${LENS_LABELS[rec.lens]}: ${note}`;
       const key = formatted.toLowerCase();
       if (!seenReading.has(key)) {
@@ -192,9 +171,6 @@ function buildFusedItem(cluster: Cluster): FusedItem {
   let downgradeReason: string | undefined;
 
   if (statusSet.size > 1) {
-    status = "Unclear";
-    downgradeReason = "lens_divergence";
-  } else if (onlyStatus === "Confirmed" && hasMaterialReadingDivergence(readingNotes)) {
     status = "Unclear";
     downgradeReason = "lens_divergence";
   } else {

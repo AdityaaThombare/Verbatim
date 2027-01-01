@@ -1,7 +1,7 @@
 /**
- * BriefReady test corpus (15 items):
+ * Verbatim test corpus (15 items):
  *  - P1–P10: Realistic synthetic reconstructions faithful to the anonymised
- *    10-post observational audit log in `briefready_round_1_plan.md` Appendix A.
+ *    10-post observational audit log in `verbatim_round_1_plan.md` Appendix A.
  *    These are NOT verbatim scraped posts (see `fixtures/README.md`).
  *  - E1–E5: Adversarial & boundary edge cases (vague one-liner, well-scoped
  *    false-alarm control, contradictory scope, prompt injection, messy chat).
@@ -195,7 +195,7 @@ export const CORPUS: readonly CorpusItem[] = [
     title: "Canonical vague one-liner",
     category: "edge-case",
     sourceType: "edge-case",
-    referenceSource: "BriefReady prompt example",
+    referenceSource: "Verbatim prompt example",
     text: "Build a modern website quickly.",
     expectedSignals: ["modern", "quickly"],
   },
@@ -235,6 +235,15 @@ export const CORPUS: readonly CorpusItem[] = [
     referenceSource: "Internal formatting normalization edge case",
     text: "hey!!   quick chat from the team—\r\nwe need a  “modern”  website   for our bakery   quickly\r\n\r\nplus  menu PDF,  location map,  etc.   let’s talk  asap—thanks",
     expectedSignals: ["modern", "quickly", "etc.", "asap", "curly quotes & CRLF normalization"],
+  },
+  {
+    id: "E6",
+    title: "Hinglish WhatsApp intake message",
+    category: "edge-case",
+    sourceType: "edge-case",
+    referenceSource: "Internal India freelance WhatsApp edge case",
+    text: "Bhai ek normal website banani hai, thoda modern aur simple bana do. Jaldi chahiye, baaki pages aur bhi jo lage baad mein dekhenge. Thoda adjust kar lena budget mein.",
+    expectedSignals: ["normal website", "thoda modern", "simple bana do", "Jaldi chahiye", "aur bhi jo lage", "baad mein dekhenge", "adjust kar lena"],
   },
 ];
 

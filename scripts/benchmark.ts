@@ -1,5 +1,5 @@
 /**
- * BriefReady 1-pass vs 3-pass benchmark harness.
+ * Verbatim 1-pass vs 3-pass benchmark harness.
  *
  * Compares single-pass (`standard`) vs three-pass (`strict` + `standard` + `expanded`)
  * extraction through the deterministic citation gate across the 15-item corpus
@@ -217,7 +217,7 @@ function buildMarkdownReport(
   perItemThree: readonly ItemRunMetrics[],
 ): string {
   const lines: string[] = [
-    "# BriefReady Benchmark Results (1-Pass vs 3-Pass)",
+    "# Verbatim Benchmark Results (1-Pass vs 3-Pass)",
     "",
     `- **Run timestamp:** ${timestamp}`,
     `- **Mode:** \`${args.mode}\``,
