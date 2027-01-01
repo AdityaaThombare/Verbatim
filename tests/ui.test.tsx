@@ -286,7 +286,7 @@ describe("App workspace", () => {
   it("does not crash when localStorage contains corrupt data", () => {
     window.localStorage.setItem(DRAFT_STORAGE_KEY, "corrupt{{{data");
     render(<App />);
-    expect(screen.getByText("BriefReady")).toBeInTheDocument();
+    expect(screen.getByText("Verbatim")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Modern website" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Food truck" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Logo & labels" })).toBeInTheDocument();
@@ -346,5 +346,19 @@ describe("App workspace", () => {
     expect(
       within(updatedConfirmedSection).getByText("Subjective styling term 'modern'"),
     ).toBeInTheDocument();
+
+    // Verify printable Scope-Boundary Sign-Off Sheet and Print button
+    const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
+    const printBtn = screen.getByRole("button", { name: /Print Sign-Off/i });
+    await user.click(printBtn);
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    printSpy.mockRestore();
+
+    const printSheet = screen.getByRole("article", {
+      name: /Printable scope boundary sign-off sheet/i,
+    });
+    expect(within(printSheet).getByText(/Not Included Until Confirmed/i)).toBeInTheDocument();
+    expect(within(printSheet).getByText(/Client Sign-Off/i)).toBeInTheDocument();
+    expect(within(printSheet).getByText(/Builder Sign-Off/i)).toBeInTheDocument();
   });
 });

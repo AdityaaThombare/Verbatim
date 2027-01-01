@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("BriefReady end-to-end workspace", () => {
+test.describe("Verbatim end-to-end workspace", () => {
   test("reviews E1 via /api/analyze, syncs highlights, enforces Confirmed-only brief, persists draft", async ({
     page,
   }, testInfo) => {
@@ -14,7 +14,7 @@ test.describe("BriefReady end-to-end workspace", () => {
 
     const isMobile = testInfo.project.name.includes("mobile");
 
-    await expect(page.getByRole("banner").getByText("BriefReady")).toBeVisible();
+    await expect(page.getByRole("banner").getByText("Verbatim")).toBeVisible();
     if (isMobile) {
       await expect(page.getByText(/nothing is stored on a server/i)).toBeVisible();
     } else {
@@ -27,6 +27,7 @@ test.describe("BriefReady end-to-end workspace", () => {
 
     // Honest status banner appears (fallback mode when GEMINI_API_KEY is unset)
     if (isMobile) {
+      await expect(page.getByRole("tab", { name: /Review/i })).toBeVisible({ timeout: 10_000 });
       await page.getByRole("button", { name: /Request pane/i }).click();
     }
     await expect(
@@ -127,5 +128,47 @@ test.describe("BriefReady end-to-end workspace", () => {
         fullPage: false,
       });
     }
+  });
+
+  test("closes loop: shareable #q= client link -> Two-Turn reply resolver -> Confirmed diff", async ({
+    page,
+    context,
+  }, testInfo) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const isMobile = testInfo.project.name.includes("mobile");
+
+    await page.goto("/");
+    await page.getByRole("button", { name: /Modern website/i }).click();
+    await page.getByRole("button", { name: /Review Request/i }).click();
+
+    if (isMobile) {
+      await expect(page.getByRole("tab", { name: /Either\/Or Qs/i })).toBeVisible({ timeout: 10_000 });
+    }
+    await page.getByRole("tab", { name: /Either\/Or Qs/i }).click();
+
+    // Copy shareable #q= client link and open in a clean page
+    await page.getByRole("button", { name: /Copy client link/i }).click();
+    const shareUrl = await page.evaluate(() => navigator.clipboard.readText());
+    expect(shareUrl).toContain("#q=");
+
+    const clientPage = await context.newPage();
+    await clientPage.goto(shareUrl);
+    await expect(clientPage.getByText(/Zero login/i)).toBeVisible();
+
+    // Client picks Option A on Q1 and copies answers
+    await clientPage.getByRole("button", { name: /Option A/i }).first().click();
+    await clientPage.getByRole("button", { name: /Copy my answers/i }).click();
+    const clientReply = await clientPage.evaluate(() => navigator.clipboard.readText());
+    await clientPage.close();
+
+    // Back in workspace: paste reply and resolve -> Verbatim Scope Diff + Confirmed graduation
+    await page.getByLabel(/Paste client reply/i).fill(clientReply);
+    await page.getByRole("button", { name: /Resolve & Apply/i }).click();
+    await expect(page.getByText(/Verbatim Scope Diff/i)).toBeVisible();
+
+    // Brief & Checklist now shows at least 1 confirmed item with Reply citation
+    await page.getByRole("tab", { name: /Brief & Checklist/i }).click();
+    await expect(page.getByText(/1 confirmed/i)).toBeVisible();
+    await expect(page.getByText(/Reply:/i).first()).toBeVisible();
   });
 });

@@ -54,8 +54,8 @@ function makeMockRes() {
 
 describe("server/gate/ids (browser-safe deterministic hashes)", () => {
   it("produces stable deterministic hashes across calls", () => {
-    expect(fnv1a32("briefready")).toBe(fnv1a32("briefready"));
-    expect(djb2_32("briefready")).toBe(djb2_32("briefready"));
+    expect(fnv1a32("verbatim")).toBe(fnv1a32("verbatim"));
+    expect(djb2_32("verbatim")).toBe(djb2_32("verbatim"));
     expect(shortHash("item|date", 8)).toMatch(/^[0-9a-f]{8}$/);
     expect(shortHash("item|date", 16)).toMatch(/^[0-9a-f]{16}$/);
     expect(makeStableId("Gap", "deadline")).toMatch(/^gap_[0-9a-f]{8}$/);
@@ -511,5 +511,35 @@ describe("api/analyze handler", () => {
     expect(parsed.meta.input_hash).toMatch(/^[0-9a-f]{16}$/);
     expect(parsed.meta.warnings.some((w) => w.includes("GEMINI_API_KEY"))).toBe(true);
     expect(JSON.stringify(parsed)).not.toContain("AIza");
+  });
+});
+
+describe("shared/vagueTerms — Hinglish & Indian-English pack", () => {
+  it("flags Hinglish scoping phrases with exact spans and competing readings in fallback mode", () => {
+    const raw =
+      "Bhai ek normal website banani hai, thoda modern aur simple bana do. Jaldi chahiye, baaki pages aur bhi jo lage baad mein dekhenge. Thoda adjust kar lena.";
+    const res = runDeterministicFallback(raw);
+    const parsed = AnalysisResponseSchema.parse(res);
+
+    expect(parsed.items.filter((i) => i.status === "Confirmed")).toHaveLength(0);
+
+    const quotes = parsed.items
+      .filter((i) => i.status === "Unclear" && i.source_quote !== null)
+      .map((i) => i.source_quote!.toLowerCase());
+
+    expect(quotes).toContain("normal website");
+    expect(quotes).toContain("thoda modern");
+    expect(quotes).toContain("simple bana do");
+    expect(quotes).toContain("jaldi chahiye");
+    expect(quotes).toContain("aur bhi jo lage");
+    expect(quotes).toContain("baad mein dekhenge");
+    expect(quotes).toContain("adjust kar lena");
+
+    // Verify exact substring fidelity for every highlighted span
+    for (const item of parsed.items) {
+      if (item.span && item.source_quote) {
+        expect(raw.slice(item.span.start, item.span.end)).toBe(item.source_quote);
+      }
+    }
   });
 });
