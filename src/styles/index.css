@@ -315,3 +315,97 @@
     color: #18181b !important;
   }
 }
+
+/* Verbatim visual language: quiet landing energy, then a hard-edged workbench. */
+:root {
+  --bg-canvas: #f2f0e9;
+  --bg-surface: #fffef9;
+  --bg-subtle: #e7e4da;
+  --bg-hover: #dedbd0;
+  --ink-primary: #111111;
+  --ink-secondary: #4d4d49;
+  --ink-muted: #77766e;
+  --border-hairline: #111111;
+  --border-strong: #111111;
+  --accent-bg: #111111;
+  --accent-bg-hover: #f05a28;
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--bg-canvas);
+}
+
+.site-header {
+  position: relative;
+  border-bottom: 2px solid var(--ink-primary) !important;
+  background: var(--bg-surface) !important;
+}
+
+.site-header::after {
+  content: "WORKSPACE / CLIENT BRIEF INSPECTOR";
+  position: absolute;
+  left: 1.25rem;
+  bottom: -1.05rem;
+  z-index: 2;
+  padding: 0.18rem 0.42rem;
+  background: var(--ink-primary);
+  color: #fffef9;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.16em;
+}
+
+.brand-mark {
+  border: 2px solid var(--ink-primary);
+  border-radius: 0 !important;
+  background: #f05a28 !important;
+  color: var(--ink-primary) !important;
+  box-shadow: 3px 3px 0 var(--ink-primary);
+}
+
+.header-route .route-active {
+  color: #f05a28;
+  font-weight: 800;
+}
+
+.workspace-split {
+  background: var(--bg-canvas);
+}
+
+.workspace-pane > section,
+.workspace-pane > div {
+  border-color: var(--ink-primary) !important;
+}
+
+button,
+input,
+textarea,
+select {
+  border-radius: 0 !important;
+}
+
+textarea:focus,
+input:focus,
+select:focus {
+  box-shadow: 4px 4px 0 #f05a28;
+}
+
+.split-handle::before {
+  width: 2px;
+  background: var(--ink-primary);
+}
+
+.split-handle::after {
+  width: 5px;
+  height: 48px;
+  border-radius: 0;
+  background: #f05a28;
+  box-shadow: 2px 2px 0 var(--ink-primary);
+}
+
+@media (max-width: 899px) {
+  .site-header::after {
+    left: 1rem;
+  }
+}

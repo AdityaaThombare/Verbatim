@@ -1,4 +1,4 @@
-import { FileCheck2, ShieldCheck, Trash2 } from "lucide-react";
+import { FileCheck2, ShieldCheck, Trash2, Terminal } from "lucide-react";
 import { SAMPLE_REQUESTS, type SampleRequest } from "../lib/samples.ts";
 
 interface HeaderProps {
@@ -15,12 +15,12 @@ export function Header({
   isLoading,
 }: HeaderProps) {
   return (
-    <header className="shrink-0 border-b border-[#E4E2DC] bg-white">
+    <header className="site-header shrink-0 border-b border-[#E4E2DC] bg-white">
       <div className="mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#18181B] text-[#FAF9F6]">
-              <FileCheck2 className="h-4 w-4" aria-hidden="true" />
+            <span className="brand-mark inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#18181B] text-[#FAF9F6]">
+              <Terminal className="h-4 w-4" aria-hidden="true" />
             </span>
             <span className="text-[15px] font-semibold tracking-tight text-[#18181B]">
               Verbatim
@@ -29,8 +29,12 @@ export function Header({
           <span className="hidden h-4 w-px bg-[#E4E2DC] md:inline-block" aria-hidden="true" />
           <p className="hidden items-center gap-1.5 text-xs text-[#52525B] md:inline-flex">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#52525B]" aria-hidden="true" />
-            <span>Zero server storage · remove sensitive details</span>
+            <span>local-first / zero server storage</span>
           </p>
+        </div>
+
+        <div className="header-route hidden items-center gap-2 font-excerpt text-[10px] uppercase tracking-[0.16em] text-[#71717A] lg:flex">
+          <span className="route-active">01 capture</span><span>→</span><span>02 verify</span><span>→</span><span>03 handoff</span>
         </div>
 
         <nav aria-label="Sample requests and draft controls" className="flex flex-wrap items-center gap-1.5">
