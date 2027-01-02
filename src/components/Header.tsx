@@ -1,4 +1,4 @@
-import { FileCheck2, ShieldCheck, Trash2, Terminal } from "lucide-react";
+import { ShieldCheck, Trash2, Terminal } from "lucide-react";
 import { SAMPLE_REQUESTS, type SampleRequest } from "../lib/samples.ts";
 
 interface HeaderProps {
