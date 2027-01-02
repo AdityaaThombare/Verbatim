@@ -15,6 +15,42 @@ import { hashCassetteKey, type CassetteStore } from "./cassette.ts";
 import type { SharedRateLimiter } from "./rateLimiter.ts";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_GEMINI_FALLBACK_MODELS: readonly string[] = [
+  "gemini-3.1-flash-lite",
+  "gemini-3.6-flash",
+  "gemini-3.8-flash",
+];
+
+/**
+ * Parses a comma-separated list of Gemini fallback model IDs.
+ * Empty/unset env falls back to DEFAULT_GEMINI_FALLBACK_MODELS.
+ * Set to "none" or "off" to disable fallbacks explicitly.
+ */
+export function parseGeminiFallbackModels(raw?: string): string[] {
+  if (raw === undefined || raw.trim() === "") {
+    return [...DEFAULT_GEMINI_FALLBACK_MODELS];
+  }
+  const lower = raw.trim().toLowerCase();
+  if (lower === "none" || lower === "off" || lower === "false") {
+    return [];
+  }
+  return raw
+    .split(",")
+    .map((m) => m.trim())
+    .filter((m) => m.length > 0);
+}
+
+function isRetryableFallbackError(error: unknown): boolean {
+  if (error instanceof ModelUnavailableError) {
+    if (error.isRateLimit) return true;
+    const st = error.status;
+    if (st === 404 || st === 429 || (st !== undefined && st >= 500 && st < 600)) {
+      return true;
+    }
+    return /timed out|unavailable|overloaded|not found/i.test(error.message);
+  }
+  return false;
+}
 
 export interface ModelResponse<T> {
   data: T;
@@ -358,6 +394,8 @@ function isAbortLikeError(error: unknown): boolean {
 export interface GeminiProviderOptions {
   apiKey?: string;
   model?: string;
+  /** Ordered Gemini-only fallback model IDs tried on 429/404/5xx/timeout. */
+  fallbackModels?: readonly string[];
   rateLimiter?: SharedRateLimiter;
   cassette?: CassetteStore;
   /** Default temperature hint for extraction calls. Default: 0.2. */
@@ -366,6 +404,7 @@ export interface GeminiProviderOptions {
 
 export class GeminiProvider implements ModelProvider {
   readonly model: string;
+  readonly modelChain: readonly string[];
   private readonly apiKey: string | undefined;
   private readonly rateLimiter?: SharedRateLimiter;
   private readonly cassette?: CassetteStore;
@@ -375,6 +414,18 @@ export class GeminiProvider implements ModelProvider {
   constructor(options: GeminiProviderOptions = {}) {
     this.apiKey = options.apiKey ?? process.env.GEMINI_API_KEY;
     this.model = options.model ?? (process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL);
+    const fallbacks =
+      options.fallbackModels ?? parseGeminiFallbackModels(process.env.GEMINI_FALLBACK_MODELS);
+    const seen = new Set<string>();
+    const chain: string[] = [];
+    for (const m of [this.model, ...fallbacks]) {
+      const trimmed = m.trim();
+      if (trimmed && !seen.has(trimmed)) {
+        seen.add(trimmed);
+        chain.push(trimmed);
+      }
+    }
+    this.modelChain = chain;
     this.rateLimiter = options.rateLimiter;
     this.cassette = options.cassette;
     this.defaultTemperature = options.temperature ?? 0.2;
@@ -394,6 +445,7 @@ export class GeminiProvider implements ModelProvider {
   }
 
   private async invokeOnce(
+    activeModel: string,
     promptText: string,
     jsonSchema: Record<string, unknown>,
     temperature: number,
@@ -403,7 +455,7 @@ export class GeminiProvider implements ModelProvider {
   ): Promise<{ rawText: string; inputTokens?: number; outputTokens?: number; cached: boolean }> {
     const cassetteKey = this.cassette
       ? hashCassetteKey({
-          model: this.model,
+          model: activeModel,
           prompt: promptText,
           jsonSchema,
           label: label ?? null,
@@ -428,7 +480,7 @@ export class GeminiProvider implements ModelProvider {
 
     const ai = this.getClient();
     const requestPayload = {
-      model: this.model,
+      model: activeModel,
       input: promptText,
       response_format: {
         type: "text" as const,
@@ -455,7 +507,7 @@ export class GeminiProvider implements ModelProvider {
     if (this.cassette && cassetteKey && rawText.trim().length > 0) {
       await this.cassette.write({
         key: cassetteKey,
-        model: this.model,
+        model: activeModel,
         rawText,
         inputTokens: usage.inputTokens,
         outputTokens: usage.outputTokens,
@@ -472,6 +524,30 @@ export class GeminiProvider implements ModelProvider {
   }
 
   async generateStructured<T>(options: StructuredGenerationOptions<T>): Promise<ModelResponse<T>> {
+    let lastError: unknown;
+
+    for (let i = 0; i < this.modelChain.length; i++) {
+      const activeModel = this.modelChain[i] ?? this.model;
+      try {
+        return await this.generateStructuredWithModel(activeModel, options);
+      } catch (error) {
+        lastError = error;
+        const hasNext = i < this.modelChain.length - 1;
+        if (!hasNext || options.signal?.aborted || !isRetryableFallbackError(error)) {
+          throw error;
+        }
+      }
+    }
+
+    throw lastError instanceof Error
+      ? lastError
+      : new ModelUnavailableError("All configured Gemini models failed.");
+  }
+
+  private async generateStructuredWithModel<T>(
+    activeModel: string,
+    options: StructuredGenerationOptions<T>,
+  ): Promise<ModelResponse<T>> {
     const maxValidationRetries = options.maxValidationRetries ?? 2;
     const temperature = options.temperature ?? this.defaultTemperature;
     const { signal, cleanup } = buildCompositeAbort(options.signal, options.timeoutMs);
@@ -497,6 +573,7 @@ export class GeminiProvider implements ModelProvider {
 
         try {
           const result = await this.invokeOnce(
+            activeModel,
             promptText,
             options.jsonSchema,
             temperature,
@@ -574,7 +651,7 @@ export class GeminiProvider implements ModelProvider {
         if (validated.success) {
           return {
             data: validated.data,
-            model: this.model,
+            model: activeModel,
             rawText,
             cached,
             rateLimited: sawRateLimit,

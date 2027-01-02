@@ -149,6 +149,7 @@ export default async function handler(
     const provider = new GeminiProvider({
       apiKey,
       model: configuredModel,
+      fallbackModels: undefined, // Reads GEMINI_FALLBACK_MODELS or DEFAULT_GEMINI_FALLBACK_MODELS
       rateLimiter: providerLimiter,
       cassette: cassetteStore,
     });
