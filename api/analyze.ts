@@ -4,7 +4,7 @@ import { runCitationGate } from "../server/gate/citationGate.ts";
 import { runDeterministicFallback } from "../server/gate/fallback.ts";
 import { CassetteStore } from "../server/ai/cassette.ts";
 import { extractPasses } from "../server/ai/extractor.ts";
-import { DEFAULT_GEMINI_MODEL, GeminiProvider } from "../server/ai/provider.ts";
+import { DEFAULT_GEMINI_MODEL, GeminiProvider, parseGeminiApiKeys } from "../server/ai/provider.ts";
 import { KeyedRateLimiter, SharedRateLimiter } from "../server/ai/rateLimiter.ts";
 
 /**
@@ -131,9 +131,9 @@ export default async function handler(
   const inputHash = hashTextNode(text);
   const startedAt = Date.now();
   const configuredModel = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKeys = parseGeminiApiKeys();
 
-  if (!apiKey) {
+  if (apiKeys.length === 0) {
     const fallback = runDeterministicFallback(
       text,
       ["GEMINI_API_KEY is not configured — showing offline deterministic review."],
@@ -147,8 +147,9 @@ export default async function handler(
 
   try {
     const provider = new GeminiProvider({
-      apiKey,
+      apiKeys,
       model: configuredModel,
+      fallbackModels: undefined, // Reads GEMINI_FALLBACK_MODELS or DEFAULT_GEMINI_FALLBACK_MODELS
       rateLimiter: providerLimiter,
       cassette: cassetteStore,
     });
