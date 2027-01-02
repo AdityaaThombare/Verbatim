@@ -391,8 +391,55 @@ function isAbortLikeError(error: unknown): boolean {
   return false;
 }
 
+/**
+ * Parses ordered, deduplicated Gemini API keys from env vars or options.
+ * Supports:
+ *  - `GEMINI_API_KEY` (primary)
+ *  - `GEMINI_API_KEY_FALLBACK` / `GEMINI_API_KEY_2` (optional backups)
+ *  - `GEMINI_API_KEYS` (optional comma-separated list)
+ */
+export function parseGeminiApiKeys(options: {
+  apiKey?: string;
+  apiKeys?: readonly string[];
+  env?: NodeJS.ProcessEnv;
+} = {}): string[] {
+  const env = options.env ?? process.env;
+  const candidates: string[] = [];
+
+  if (options.apiKey) candidates.push(options.apiKey);
+  if (options.apiKeys) candidates.push(...options.apiKeys);
+
+  if (env.GEMINI_API_KEY) candidates.push(env.GEMINI_API_KEY);
+  if (env.GEMINI_API_KEY_FALLBACK) candidates.push(env.GEMINI_API_KEY_FALLBACK);
+  if (env.GEMINI_API_KEY_2) candidates.push(env.GEMINI_API_KEY_2);
+  if (env.GEMINI_API_KEYS) {
+    candidates.push(...env.GEMINI_API_KEYS.split(","));
+  }
+
+  const seen = new Set<string>();
+  const keys: string[] = [];
+  for (const raw of candidates) {
+    const trimmed = raw.trim();
+    if (trimmed && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      keys.push(trimmed);
+    }
+  }
+  return keys;
+}
+
+function isRetryableKeyError(error: unknown): boolean {
+  if (error instanceof ModelUnavailableError) {
+    if (error.isRateLimit) return true;
+    return error.status === 401 || error.status === 403 || error.status === 429;
+  }
+  return false;
+}
+
 export interface GeminiProviderOptions {
   apiKey?: string;
+  /** Optional ordered Gemini API keys tried on 429/quota/auth errors. */
+  apiKeys?: readonly string[];
   model?: string;
   /** Ordered Gemini-only fallback model IDs tried on 429/404/5xx/timeout. */
   fallbackModels?: readonly string[];
@@ -405,14 +452,19 @@ export interface GeminiProviderOptions {
 export class GeminiProvider implements ModelProvider {
   readonly model: string;
   readonly modelChain: readonly string[];
-  private readonly apiKey: string | undefined;
+  readonly keyCount: number;
+  private readonly apiKeys: readonly string[];
   private readonly rateLimiter?: SharedRateLimiter;
   private readonly cassette?: CassetteStore;
   private readonly defaultTemperature: number;
-  private client: GoogleGenAI | null = null;
+  private readonly clients = new Map<string, GoogleGenAI>();
 
   constructor(options: GeminiProviderOptions = {}) {
-    this.apiKey = options.apiKey ?? process.env.GEMINI_API_KEY;
+    this.apiKeys = parseGeminiApiKeys({
+      apiKey: options.apiKey,
+      apiKeys: options.apiKeys,
+    });
+    this.keyCount = this.apiKeys.length;
     this.model = options.model ?? (process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL);
     const fallbacks =
       options.fallbackModels ?? parseGeminiFallbackModels(process.env.GEMINI_FALLBACK_MODELS);
@@ -431,21 +483,24 @@ export class GeminiProvider implements ModelProvider {
     this.defaultTemperature = options.temperature ?? 0.2;
   }
 
-  private getClient(): GoogleGenAI {
-    if (!this.apiKey) {
+  private getClient(apiKey: string | undefined): GoogleGenAI {
+    if (!apiKey) {
       throw new ModelUnavailableError(
         "GEMINI_API_KEY is not configured on the server.",
         { isRateLimit: false },
       );
     }
-    if (!this.client) {
-      this.client = new GoogleGenAI({ apiKey: this.apiKey });
+    let client = this.clients.get(apiKey);
+    if (!client) {
+      client = new GoogleGenAI({ apiKey });
+      this.clients.set(apiKey, client);
     }
-    return this.client;
+    return client;
   }
 
   private async invokeOnce(
     activeModel: string,
+    activeKey: string | undefined,
     promptText: string,
     jsonSchema: Record<string, unknown>,
     temperature: number,
@@ -478,7 +533,7 @@ export class GeminiProvider implements ModelProvider {
       await this.rateLimiter.acquire(signal);
     }
 
-    const ai = this.getClient();
+    const ai = this.getClient(activeKey);
     const requestPayload = {
       model: activeModel,
       input: promptText,
@@ -524,16 +579,28 @@ export class GeminiProvider implements ModelProvider {
   }
 
   async generateStructured<T>(options: StructuredGenerationOptions<T>): Promise<ModelResponse<T>> {
+    const keys: Array<string | undefined> = this.apiKeys.length > 0 ? [...this.apiKeys] : [undefined];
     let lastError: unknown;
 
-    for (let i = 0; i < this.modelChain.length; i++) {
-      const activeModel = this.modelChain[i] ?? this.model;
-      try {
-        return await this.generateStructuredWithModel(activeModel, options);
-      } catch (error) {
-        lastError = error;
-        const hasNext = i < this.modelChain.length - 1;
-        if (!hasNext || options.signal?.aborted || !isRetryableFallbackError(error)) {
+    for (let mi = 0; mi < this.modelChain.length; mi++) {
+      const activeModel = this.modelChain[mi] ?? this.model;
+      for (let ki = 0; ki < keys.length; ki++) {
+        const activeKey = keys[ki];
+        try {
+          return await this.generateStructuredWithModel(activeModel, activeKey, options);
+        } catch (error) {
+          lastError = error;
+          if (options.signal?.aborted) {
+            throw error;
+          }
+          const hasNextKey = ki < keys.length - 1;
+          if (hasNextKey && isRetryableKeyError(error)) {
+            continue;
+          }
+          const hasNextModel = mi < this.modelChain.length - 1;
+          if (hasNextModel && isRetryableFallbackError(error)) {
+            break;
+          }
           throw error;
         }
       }
@@ -541,11 +608,12 @@ export class GeminiProvider implements ModelProvider {
 
     throw lastError instanceof Error
       ? lastError
-      : new ModelUnavailableError("All configured Gemini models failed.");
+      : new ModelUnavailableError("All configured Gemini keys and models failed.");
   }
 
   private async generateStructuredWithModel<T>(
     activeModel: string,
+    activeKey: string | undefined,
     options: StructuredGenerationOptions<T>,
   ): Promise<ModelResponse<T>> {
     const maxValidationRetries = options.maxValidationRetries ?? 2;
@@ -574,6 +642,7 @@ export class GeminiProvider implements ModelProvider {
         try {
           const result = await this.invokeOnce(
             activeModel,
+            activeKey,
             promptText,
             options.jsonSchema,
             temperature,
